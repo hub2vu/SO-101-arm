@@ -1,0 +1,46 @@
+name: jazzy-build
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src/SO-101-arm
+
+      - name: Setup ROS 2 Jazzy
+        uses: ros-tooling/setup-ros@v0.7
+        with:
+          required-ros-distributions: jazzy
+
+      - name: Install dependencies
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gz-harmonic
+          rosdep update
+          rosdep install --from-paths src --ignore-src -r -y
+
+      - name: Build
+        shell: bash
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          colcon build --symlink-install
+
+      - name: Xacro smoke test
+        shell: bash
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          source install/setup.bash
+          xacro install/so101_description/share/so101_description/urdf/so101_arm.urdf.xacro \
+            variant:=follower \
+            use_ros2_control:=true \
+            hardware_type:=gz \
+            ros2_controllers_file:=install/so101_bringup/share/so101_bringup/config/ros2_controllers.yaml \
+            > /tmp/so101.urdf
+          grep -q "gz_ros2_control::GazeboSimROS2ControlPlugin" /tmp/so101.urdf
+          grep -q "shoulder_pan" /tmp/so101.urdf
